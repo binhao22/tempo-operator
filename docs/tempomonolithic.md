@@ -52,6 +52,67 @@ spec:
 
 For more information on setting up object storage, please refer to the [Object storage docs](https://grafana.com/docs/tempo/latest/setup/operator/object-storage/).
 
+### Using EKS Pod Identity for S3
+
+On Amazon EKS, the `pod-identity` credential mode lets the EKS Pod Identity Agent inject AWS credentials at runtime, removing the need for static keys or IRSA OIDC trust setup.
+
+Prerequisites: EKS cluster with the [`eks-pod-identity-agent` add-on](https://docs.aws.amazon.com/eks/latest/userguide/pod-identity-agent-setup.html) installed.
+
+1. Create an IAM role whose trust policy allows the EKS Pod Identity service principal:
+
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [{
+       "Effect": "Allow",
+       "Principal": { "Service": "pods.eks.amazonaws.com" },
+       "Action": ["sts:AssumeRole", "sts:TagSession"]
+     }]
+   }
+   ```
+
+   Attach an S3 access policy to this role (see the [Tempo S3 IAM policy reference](https://grafana.com/docs/tempo/latest/configuration/hosted-storage/s3/#amazon-s3-permissions)).
+
+2. Bind the IAM role to the Tempo `ServiceAccount` (`tempo-<name>` in the same namespace as the CR):
+
+   ```sh
+   aws eks create-pod-identity-association \
+     --cluster-name <cluster> \
+     --namespace <tempo-namespace> \
+     --service-account tempo-sample \
+     --role-arn arn:aws:iam::<account>:role/<role-name>
+   ```
+
+3. Create a storage `Secret` containing only `bucket` and `region`:
+
+   ```yaml
+   apiVersion: v1
+   kind: Secret
+   metadata:
+     name: my-storage-secret
+   stringData:
+     bucket: my-tempo-bucket
+     region: us-east-1
+   ```
+
+4. Reference the secret with `credentialMode: pod-identity` (this must be set explicitly — there is no auto-detection for this mode):
+
+   ```yaml
+   apiVersion: tempo.grafana.com/v1alpha1
+   kind: TempoMonolithic
+   metadata:
+     name: sample
+   spec:
+     storage:
+       traces:
+         backend: s3
+         s3:
+           secret: my-storage-secret
+           credentialMode: pod-identity
+   ```
+
+The operator will create the `tempo-sample` ServiceAccount with no AWS-specific annotations. The EKS Pod Identity mutating webhook will inject `AWS_CONTAINER_CREDENTIALS_FULL_URI` and `AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE` into the Tempo pod, and the operator additionally sets `AWS_REGION` to ensure regional STS endpoint resolution.
+
 ## Jaeger UI
 The following manifests enables Jaeger UI.
 

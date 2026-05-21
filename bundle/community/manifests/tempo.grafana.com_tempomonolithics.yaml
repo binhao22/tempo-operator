@@ -2256,6 +2256,7 @@ spec:
                             - static
                             - token
                             - token-cco
+                            - pod-identity
                             type: string
                           secret:
                             description: |-

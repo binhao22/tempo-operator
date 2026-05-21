@@ -32,6 +32,36 @@ func TestBuildServiceAccount(t *testing.T) {
 	}, sa)
 }
 
+func TestBuildServiceAccount_pod_identity(t *testing.T) {
+	opts := Options{
+		Tempo: v1alpha1.TempoMonolithic{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      "sample",
+				Namespace: "default",
+			},
+		},
+		StorageParams: manifestutils.StorageParams{
+			CredentialMode: v1alpha1.CredentialModePodIdentity,
+			S3: &manifestutils.S3{
+				Bucket: "testbucket",
+				Region: "us-east-1",
+			},
+		},
+	}
+	sa := BuildServiceAccount(opts)
+
+	labels := ComponentLabels("serviceaccount", "sample")
+	// Pod Identity binds the SA to an IAM role externally via aws_eks_pod_identity_association,
+	// so no annotation should be added by the operator.
+	require.Equal(t, &corev1.ServiceAccount{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "tempo-sample",
+			Namespace: "default",
+			Labels:    labels,
+		},
+	}, sa)
+}
+
 func TestBuildServiceAccount_aws_sts(t *testing.T) {
 	opts := Options{
 		Tempo: v1alpha1.TempoMonolithic{

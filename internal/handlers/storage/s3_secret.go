@@ -83,6 +83,10 @@ func validateS3Secret(storageSecret corev1.Secret, path *field.Path, credentialM
 		return ensureNotEmpty(storageSecret, s3ShortLivedFields, path)
 	case v1alpha1.CredentialModeTokenCCO:
 		return ensureNotEmpty(storageSecret, s3CCOShortLivedFields, path)
+	case v1alpha1.CredentialModePodIdentity:
+		// Pod Identity requires only bucket and region; AWS credentials are injected
+		// at runtime by the EKS Pod Identity mutating webhook.
+		return ensureNotEmpty(storageSecret, s3CCOShortLivedFields, path)
 	}
 
 	return field.ErrorList{}

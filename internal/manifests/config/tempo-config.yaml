@@ -266,7 +266,7 @@ storage:
     {{- end }}
     {{- end }}
   {{- end }}
-    {{- if and .StorageParams.S3 (or (eq .StorageParams.CredentialMode "token") (eq .StorageParams.CredentialMode "token-cco")) }}
+    {{- if and .StorageParams.S3 (or (eq .StorageParams.CredentialMode "token") (eq .StorageParams.CredentialMode "token-cco") (eq .StorageParams.CredentialMode "pod-identity")) }}
     s3:
       bucket: {{ .StorageParams.S3.Bucket }}
       endpoint: s3.{{ .StorageParams.S3.Region }}.amazonaws.com

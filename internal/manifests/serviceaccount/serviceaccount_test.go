@@ -62,6 +62,35 @@ func TestBuildDefaultServiceAccount_aws_sts(t *testing.T) {
 	}, serviceAccount)
 }
 
+func TestBuildDefaultServiceAccount_pod_identity(t *testing.T) {
+	serviceAccount := BuildDefaultServiceAccount(manifestutils.Params{
+		Tempo: v1alpha1.TempoStack{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      "test",
+				Namespace: "ns1",
+			},
+		},
+		StorageParams: manifestutils.StorageParams{
+			CredentialMode: v1alpha1.CredentialModePodIdentity,
+			S3: &manifestutils.S3{
+				Bucket: "testbucket",
+				Region: "us-east-1",
+			},
+		}})
+
+	labels := manifestutils.ComponentLabels("serviceaccount", "test")
+	require.NotNil(t, serviceAccount)
+	// Pod Identity binds the SA to an IAM role externally via aws_eks_pod_identity_association,
+	// so no annotation should be added by the operator.
+	assert.Equal(t, &v1.ServiceAccount{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "tempo-test",
+			Namespace: "ns1",
+			Labels:    labels,
+		},
+	}, serviceAccount)
+}
+
 func TestBuildDefaultServiceAccount_azure_sts(t *testing.T) {
 	serviceAccount := BuildDefaultServiceAccount(manifestutils.Params{
 		Tempo: v1alpha1.TempoStack{

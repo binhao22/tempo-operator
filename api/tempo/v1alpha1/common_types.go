@@ -81,7 +81,7 @@ type JaegerQueryAuthenticationSpec struct {
 
 // CredentialMode represents the type of authentication used for accessing the object storage.
 //
-// +kubebuilder:validation:Enum=static;token;token-cco
+// +kubebuilder:validation:Enum=static;token;token-cco;pod-identity
 type CredentialMode string
 
 const (
@@ -98,4 +98,11 @@ const (
 	// it is configured by the environment and the operator relies on the Cloud Credential Operator to provide
 	// a secret. This mode is only supported for certain object storage types in certain runtime environments.
 	CredentialModeTokenCCO CredentialMode = "token-cco"
+	// CredentialModePodIdentity represents the usage of EKS Pod Identity for AWS S3 access.
+	// In this mode the operator does not inject any AWS credentials, ServiceAccount annotations,
+	// or projected token volumes; the EKS Pod Identity mutating webhook is expected to inject
+	// AWS_CONTAINER_CREDENTIALS_FULL_URI and AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE based on a
+	// pre-existing Pod Identity association for the Tempo ServiceAccount. This mode is only
+	// supported for the S3 object storage type on EKS.
+	CredentialModePodIdentity CredentialMode = "pod-identity"
 )

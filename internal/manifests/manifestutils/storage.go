@@ -206,6 +206,17 @@ func configureS3StorageWithCOOAuth(pod *corev1.PodSpec, containerIdx int, tempo 
 	})
 }
 
+func configureS3StorageWithPodIdentity(pod *corev1.PodSpec, containerIdx int, region string) {
+	// EKS Pod Identity: the mutating webhook injects AWS_CONTAINER_CREDENTIALS_FULL_URI
+	// and AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE based on a pre-existing Pod Identity
+	// association for the Tempo ServiceAccount. We only set AWS_REGION to ensure the
+	// AWS SDK can resolve a regional STS endpoint when no global endpoint is reachable.
+	pod.Containers[containerIdx].Env = append(pod.Containers[containerIdx].Env, corev1.EnvVar{
+		Name:  "AWS_REGION",
+		Value: region,
+	})
+}
+
 func configureS3StorageStatic(pod *corev1.PodSpec, containerIdx int, storageSecretName string) {
 	pod.Containers[containerIdx].Env = append(pod.Containers[containerIdx].Env, []corev1.EnvVar{
 		{
@@ -250,9 +261,12 @@ func ConfigureS3Storage(pod *corev1.PodSpec, containerName string, storageSecret
 		return err
 	}
 
-	if credentialMode == v1alpha1.CredentialModeTokenCCO {
+	switch credentialMode {
+	case v1alpha1.CredentialModeTokenCCO:
 		configureS3StorageWithCOOAuth(pod, containerIdx, tempoName, config, region)
-	} else {
+	case v1alpha1.CredentialModePodIdentity:
+		configureS3StorageWithPodIdentity(pod, containerIdx, region)
+	default:
 		configureS3StorageStatic(pod, containerIdx, storageSecretName)
 	}
 

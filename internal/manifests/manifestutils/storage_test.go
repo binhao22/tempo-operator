@@ -337,6 +337,47 @@ func TestConfigureStorageWithS3CCO(t *testing.T) {
 	assert.NotContains(t, pod.Containers[0].Args, "--storage.trace.s3.access_key=$(S3_ACCESS_KEY)")
 }
 
+func TestConfigureStorageWithS3PodIdentity(t *testing.T) {
+	tempo := v1alpha1.TempoStack{
+		Spec: v1alpha1.TempoStackSpec{
+			Storage: v1alpha1.ObjectStorageSpec{
+				Secret: v1alpha1.ObjectStorageSecretSpec{
+					CredentialMode: v1alpha1.CredentialModePodIdentity,
+					Name:           "test",
+					Type:           v1alpha1.ObjectStorageSecretS3,
+				},
+			},
+		},
+	}
+
+	pod := corev1.PodSpec{
+		Containers: []corev1.Container{
+			{
+				Name: "ingester",
+			},
+		},
+	}
+
+	assert.NoError(t, ConfigureS3Storage(&pod, "ingester",
+		tempo.Spec.Storage.Secret.Name, &tempo.Spec.Storage.TLS, tempo.Spec.Storage.Secret.CredentialMode,
+		"", &TokenCCOAuthConfig{}, "us-east-1"))
+
+	// Pod Identity: only AWS_REGION is set; the EKS Pod Identity webhook injects
+	// AWS_CONTAINER_CREDENTIALS_FULL_URI and AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE.
+	assert.Len(t, pod.Containers[0].Env, 1)
+	assert.NoError(t, findEnvVar("AWS_REGION", &pod.Containers[0].Env))
+	// No IRSA / static-creds artifacts should be present.
+	assert.Error(t, findEnvVar("AWS_WEB_IDENTITY_TOKEN_FILE", &pod.Containers[0].Env))
+	assert.Error(t, findEnvVar("AWS_ROLE_ARN", &pod.Containers[0].Env))
+	assert.Error(t, findEnvVar("AWS_SHARED_CREDENTIALS_FILE", &pod.Containers[0].Env))
+	assert.Error(t, findEnvVar("S3_ACCESS_KEY", &pod.Containers[0].Env))
+	assert.Error(t, findEnvVar("S3_SECRET_KEY", &pod.Containers[0].Env))
+	assert.Empty(t, pod.Containers[0].VolumeMounts)
+	assert.Empty(t, pod.Volumes)
+	assert.NotContains(t, pod.Containers[0].Args, "--storage.trace.s3.secret_key=$(S3_SECRET_KEY)")
+	assert.NotContains(t, pod.Containers[0].Args, "--storage.trace.s3.access_key=$(S3_ACCESS_KEY)")
+}
+
 func TestAzureStorage_short_lived(t *testing.T) {
 	tempo := v1alpha1.TempoStack{
 		Spec: v1alpha1.TempoStackSpec{

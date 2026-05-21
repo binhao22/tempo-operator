@@ -65,6 +65,47 @@ func TestGetS3Params_short_lived(t *testing.T) {
 	}, s3)
 }
 
+func TestGetS3Params_pod_identity(t *testing.T) {
+	storageSecret := corev1.Secret{
+		Data: map[string][]byte{
+			"bucket": []byte("testbucket"),
+			"region": []byte("us-east-1"),
+		},
+	}
+
+	s3, errs := getS3Params(storageSecret, nil, v1alpha1.CredentialModePodIdentity)
+
+	require.Len(t, errs, 0)
+	require.Equal(t, &manifestutils.S3{
+		Bucket: "testbucket",
+		Region: "us-east-1",
+	}, s3)
+}
+
+func TestGetS3Params_pod_identity_missing_bucket(t *testing.T) {
+	storageSecret := corev1.Secret{
+		Data: map[string][]byte{
+			"region": []byte("us-east-1"),
+		},
+	}
+
+	_, errs := getS3Params(storageSecret, nil, v1alpha1.CredentialModePodIdentity)
+
+	require.Len(t, errs, 1)
+}
+
+func TestGetS3Params_pod_identity_missing_region(t *testing.T) {
+	storageSecret := corev1.Secret{
+		Data: map[string][]byte{
+			"bucket": []byte("testbucket"),
+		},
+	}
+
+	_, errs := getS3Params(storageSecret, nil, v1alpha1.CredentialModePodIdentity)
+
+	require.Len(t, errs, 1)
+}
+
 func TestGetGCSParams_short_lived(t *testing.T) {
 	storageSecret := corev1.Secret{
 		Data: map[string][]byte{

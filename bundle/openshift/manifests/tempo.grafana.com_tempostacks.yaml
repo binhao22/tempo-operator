@@ -702,6 +702,7 @@ spec:
                         - static
                         - token
                         - token-cco
+                        - pod-identity
                         type: string
                       name:
                         description: Name of a secret in the namespace configured
